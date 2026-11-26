@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#03030a" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>PARTICULA — Text-to-Particle Laboratory</title>
+<style>
+  /* ============================================================
+     RESET & BASE
+  ============================================================ */
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  :root{
+    --bg:#03030a;
+    --glass:rgba(15,15,24,0.55);
+    --glass-strong:rgba(18,18,30,0.78);
+    --stroke:rgba(255,255,255,0.08);
+    --stroke-soft:rgba(255,255,255,0.045);
+    --txt:#d8dcf0;
+    --txt-dim:#8b91b0;
+    --txt-faint:#5a6080;
+    --accent:#7b5cff;
+    --accent2:#28e0ff;
+    --accent3:#ff2f87;
+    --radius:16px;
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+  html,body{
+    height:100vh; height:100dvh;
+    width:100%; overflow:hidden; background:var(--bg);
+    font-family:var(--font);
+    color:var(--txt);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    overscroll-behavior:none;
+    touch-action:manipulation;
+    position:fixed; inset:0;
+  }
+  canvas#gl{
+    position:fixed;inset:0;width:100%;height:100%;display:block;
+    touch-action:none;z-index:0;cursor:crosshair;
+    user-select:none;-webkit-user-select:none;
+    -webkit-touch-callout:none;
+    outline:none;
+  }
+
+  /* ============================================================
+     HUD / BRAND
+  ============================================================ */
+  #hud{
+    position:fixed;top:0;left:0;right:0;height:56px;
+    padding-top:var(--safe-top);
+    display:flex;align-items:center;justify-content:space-between;
+    padding-left:18px;padding-right:18px;
+    z-index:20;pointer-events:none;
+  }
+  #brand{display:flex;align-items:center;gap:10px;}
+  #brand .orb{
+    width:10px;height:10px;border-radius:50%;
+    background:radial-gradient(circle at 32% 32%, #b9a6ff, #7b5cff 45%, #2a1a6e 100%);
+    box-shadow:0 0 16px 2px rgba(123,92,255,.85), 0 0 30px 5px rgba(40,224,255,.22);
+    animation:pulse 3.4s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{transform:scale(1);opacity:1;}
+    50%{transform:scale(1.22);opacity:.72;}
+  }
+  #brand h1{
+    font-size:12px;font-weight:800;letter-spacing:.34em;text-transform:uppercase;
+    background:linear-gradient(95deg,#ffffff 0%,#b6a8ff 42%,#5fe6ff 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  #brand .ver{
+    font-size:8px;letter-spacing:.16em;color:var(--txt-faint);
+    border:1px solid var(--stroke);border-radius:20px;padding:2px 6px;
+    margin-left:2px;font-weight:600;
+  }
+  #stats{
+    font-size:9px;letter-spacing:.14em;color:var(--txt-faint);
+    font-variant-numeric:tabular-nums;font-weight:600;
+    display:flex;gap:11px;align-items:center;
+    background:var(--glass);border:1px solid var(--stroke-soft);
+    padding:6px 12px;border-radius:20px;
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    pointer-events:auto;
+  }
+  #stats b{color:var(--accent2);font-weight:700;}
+  #stats .sep{width:1px;height:9px;background:var(--stroke);}
+
+  /* ============================================================
+     PANELS
+  ============================================================ */
+  .panel{
+    position:fixed;top:66px;width:280px;
+    max-height:calc(100vh - 156px);
+    max-height:calc(100dvh - 156px);
+    overflow-y:auto;overflow-x:hidden;
+    padding:14px 14px 18px;
+    background:var(--glass);
+    backdrop-filter:blur(26px) saturate(150%);
+    -webkit-backdrop-filter:blur(26px) saturate(150%);
+    border:1px solid var(--stroke);
+    border-radius:var(--radius);
+    box-shadow:
+      0 24px 70px rgba(0,0,0,.66),
+      0 2px 10px rgba(0,0,0,.4),
+      inset 0 1px 0 rgba(255,255,255,.055);
+    z-index:15;
+    transition:opacity .3s cubic-bezier(.4,0,.2,1), transform .35s cubic-bezier(.4,0,.2,1);
+    scrollbar-width:thin;
+    scrollbar-color:rgba(255,255,255,.14) transparent;
+    overscroll-behavior:contain;
+    touch-action:pan-y;
+  }
+  .panel::-webkit-scrollbar{width:5px;}
+  .panel::-webkit-scrollbar-track{background:transparent;}
+  .panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.13);border-radius:4px;}
+  #panelLeft{left:18px;}
+  #panelRight{right:18px;}
+  .panel.hidden-panel{opacity:0;pointer-events:none;}
+
+  .sec{margin-bottom:18px;}
+  .sec:last-child{margin-bottom:0;}
+  .sec h2{
+    font-size:9px;font-weight:800;letter-spacing:.24em;text-transform:uppercase;
+    color:var(--txt-faint);margin-bottom:10px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .sec h2::after{
+    content:'';flex:1;height:1px;
+    background:linear-gradient(90deg,rgba(255,255,255,.09),transparent);
+  }
+
+  /* ---- textarea ---- */
+  #textInput{
+    width:100%;min-height:56px;max-height:130px;resize:vertical;
+    background:rgba(0,0,0,.42);
+    border:1px solid var(--stroke);
+    border-radius:11px;
+    color:#fff;font-family:var(--font);
+    font-size:13px;font-weight:600;line-height:1.45;
+    padding:10px 12px;outline:none;
+    transition:border-color .22s, box-shadow .22s, background .22s;
+    letter-spacing:.01em;
+  }
+  #textInput:focus{
+    border-color:rgba(123,92,255,.6);
+    box-shadow:0 0 0 3px rgba(123,92,255,.13), inset 0 0 24px rgba(123,92,255,.06);
+    background:rgba(0,0,0,.55);
+  }
+  #textInput::placeholder{color:#4a4f6b;}
+
+  /* ---- chips ---- */
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .chip{
+    font-family:var(--font);
+    font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+    padding:7px 11px;border-radius:20px;cursor:pointer;
+    background:rgba(255,255,255,.035);
+    border:1px solid var(--stroke);
+    color:var(--txt-dim);
+    transition:all .2s cubic-bezier(.4,0,.2,1);
+    user-select:none;white-space:nowrap;
+    min-height:28px;display:inline-flex;align-items:center;
+  }
+  .chip:hover{
+    background:rgba(123,92,255,.16);
+    border-color:rgba(123,92,255,.42);
+    color:#fff;
+    transform:translateY(-1px);
+  }
+  .chip.active{
+    background:linear-gradient(135deg,rgba(123,92,255,.32),rgba(40,224,255,.18));
+    border-color:rgba(140,120,255,.62);
+    color:#fff;
+    box-shadow:0 0 16px rgba(123,92,255,.3);
+  }
+
+  /* ---- control rows ---- */
+  .ctrl{margin-top:12px;}
+  .ctrl-head{
+    display:flex;justify-content:space-between;align-items:baseline;
+    margin-bottom:6px;
+  }
+  .ctrl-head span:first-child{
+    font-size:10.5px;font-weight:600;letter-spacing:.04em;color:var(--txt-dim);
+  }
+  .ctrl-head .val{
+    font-size:9.5px;font-weight:700;color:var(--accent2);
+    font-variant-numeric:tabular-nums;letter-spacing:.04em;
+    background:rgba(40,224,255,.08);
+    padding:1.5px 7px;border-radius:10px;
+  }
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;
+    width:100%;height:3px;border-radius:3px;outline:none;cursor:pointer;
+    background:linear-gradient(90deg,rgba(123,92,255,.85),rgba(40,224,255,.85));
+    transition:filter .2s;
+    touch-action:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;
+    width:14px;height:14px;border-radius:50%;
+    background:#fff;border:2.5px solid #12121f;
+    box-shadow:0 0 0 1px rgba(255,255,255,.14), 0 0 13px rgba(123,92,255,.95);
+    cursor:grab;transition:transform .16s;
+  }
+  input[type=range]::-webkit-slider-thumb:active{cursor:grabbing;}
+  input[type=range]::-moz-range-thumb{
+    width:12px;height:12px;border-radius:50%;background:#fff;
+    border:2.5px solid #12121f;cursor:grab;
+    box-shadow:0 0 13px rgba(123,92,255,.95);
+  }
+
+  /* ---- color rows ---- */
+  .color-row{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-top:11px;gap:10px;
+  }
+  .color-row label{
+    font-size:10.5px;font-weight:600;letter-spacing:.04em;color:var(--txt-dim);
+  }
+  .color-row input[type=color]{
+    -webkit-appearance:none;appearance:none;
+    width:46px;height:26px;border:1px solid var(--stroke);
+    border-radius:7px;background:transparent;cursor:pointer;padding:0;
+    transition:transform .18s, box-shadow .18s;
+  }
+  .color-row input[type=color]::-webkit-color-swatch-wrapper{padding:2.5px;}
+  .color-row input[type=color]::-webkit-color-swatch{
+    border:none;border-radius:4.5px;
+  }
+  .color-row input[type=color]::-moz-color-swatch{
+    border:none;border-radius:4.5px;
+  }
+
+  /* ============================================================
+     TOOLBAR
+  ============================================================ */
+  #toolbar{
+    position:fixed;
+    bottom:calc(14px + var(--safe-bottom));
+    left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;gap:4px;
+    padding:6px;
+    background:var(--glass-strong);
+    backdrop-filter:blur(26px) saturate(150%);
+    -webkit-backdrop-filter:blur(26px) saturate(150%);
+    border:1px solid var(--stroke);
+    border-radius:18px;
+    box-shadow:0 20px 55px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);
+    z-index:25;
+    max-width:calc(100vw - 20px);
+    overflow-x:auto;
+    scrollbar-width:none;
+    touch-action:pan-x;
+  }
+  #toolbar::-webkit-scrollbar{display:none;}
+  .tbtn{
+    display:flex;align-items:center;justify-content:center;gap:7px;
+    font-family:var(--font);
+    font-size:9.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--txt-dim);
+    background:transparent;border:1px solid transparent;
+    padding:9px 12px;border-radius:12px;cursor:pointer;
+    transition:all .2s cubic-bezier(.4,0,.2,1);
+    white-space:nowrap;user-select:none;
+    min-height:38px;min-width:38px;
+  }
+  .tbtn .ico{font-size:13px;line-height:1;filter:grayscale(.2);}
+  .tbtn:hover{
+    background:rgba(255,255,255,.06);
+    border-color:var(--stroke);
+    color:#fff;
+  }
+  .tbtn.on{
+    background:linear-gradient(135deg,rgba(123,92,255,.3),rgba(40,224,255,.16));
+    border-color:rgba(140,120,255,.5);
+    color:#fff;
+    box-shadow:0 0 18px rgba(123,92,255,.28);
+  }
+  .tbtn.primary{
+    background:linear-gradient(135deg,rgba(255,47,135,.28),rgba(123,92,255,.26));
+    border-color:rgba(255,47,135,.42);
+    color:#fff;
+  }
+  .tdiv{width:1px;height:18px;background:var(--stroke);margin:0 2px;flex:none;}
+
+  /* ============================================================
+     TOAST
+  ============================================================ */
+  #toast{
+    position:fixed;
+    bottom:calc(72px + var(--safe-bottom));
+    left:50%;transform:translate(-50%,14px);
+    background:var(--glass-strong);
+    border:1px solid var(--stroke);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    padding:9px 18px;border-radius:12px;
+    font-size:9.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+    color:#fff;opacity:0;pointer-events:none;
+    transition:opacity .3s, transform .3s;
+    z-index:40;
+    box-shadow:0 10px 40px rgba(0,0,0,.6);
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0);}
+
+  /* ============================================================
+     FALLBACK
+  ============================================================ */
+  #fallback{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    flex-direction:column;gap:14px;background:#03030a;z-index:100;
+    text-align:center;padding:30px;
+  }
+  #fallback h2{font-size:15px;letter-spacing:.2em;text-transform:uppercase;}
+  #fallback p{font-size:12px;color:var(--txt-dim);max-width:420px;line-height:1.6;}
+
+  /* ============================================================
+     MOBILE · BOTTOM-SHEET PANELS
+  ============================================================ */
+  @media (max-width:1000px), (pointer:coarse) and (max-width:1100px){
+    #hud{padding-left:14px;padding-right:14px;height:50px;}
+    #brand h1{font-size:11px;letter-spacing:.28em;}
+    #stats{display:none;}
+
+    .panel{
+      top:auto;bottom:0;left:0;right:0;
+      width:100%;
+      max-height:62vh;max-height:62dvh;
+      border-radius:24px 24px 0 0;
+      padding:24px 16px calc(20px + var(--safe-bottom));
+      transform:translateY(100%);
+      opacity:1;
+      pointer-events:none;
+      box-shadow:0 -20px 60px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);
+      transition:transform .38s cubic-bezier(.32,.72,0,1);
+    }
+    .panel::before{
+      content:'';
+      position:absolute;
+      top:9px;left:50%;transform:translateX(-50%);
+      width:38px;height:4px;border-radius:2px;
+      background:rgba(255,255,255,.18);
+    }
+    body.showLeft  #panelLeft,
+    body.showRight #panelRight{
+      transform:translateY(0);
+      pointer-events:auto;
+    }
+    body.showLeft  #panelRight,
+    body.showRight #panelLeft{
+      transform:translateY(100%);
+      pointer-events:none;
+    }
+
+    /* Bigger touch targets */
+    input[type=range]{height:5px;margin:8px 0;}
+    input[type=range]::-webkit-slider-thumb{
+      width:22px;height:22px;border-width:3px;
+    }
+    input[type=range]::-moz-range-thumb{width:18px;height:18px;}
+    .chip{padding:9px 13px;font-size:10px;min-height:34px;}
+    .ctrl{margin-top:14px;}
+    .ctrl-head span:first-child{font-size:11px;}
+    .ctrl-head .val{font-size:10px;padding:2px 8px;}
+
+    #textInput{font-size:14px;min-height:64px;}
+
+    #toolbar{
+      bottom:calc(10px + var(--safe-bottom));
+      padding:5px;gap:3px;
+      border-radius:16px;
+      max-width:calc(100vw - 16px);
+    }
+    .tbtn{
+      padding:9px 10px;font-size:9px;
+      min-height:40px;min-width:40px;
+      border-radius:11px;
+    }
+    .tbtn .lbl{display:none;}
+    .tbtn .ico{font-size:15px;}
+    .tdiv{height:20px;}
+
+    #toast{bottom:calc(64px + var(--safe-bottom));font-size:9px;}
+  }
+
+  @media (max-width:420px){
+    .tbtn{padding:8px 8px;min-height:38px;min-width:38px;}
+    .tbtn .ico{font-size:14px;}
+    .tdiv{margin:0 1px;}
+    #brand h1{font-size:10px;letter-spacing:.22em;}
+    #brand .ver{display:none;}
+  }
+
+  @media (max-height:560px){
+    .panel{max-height:70vh;max-height:70dvh;}
+  }
+
+  /* Prevent text selection on long press */
+  body{ -webkit-touch-callout:none; }
+</style>
+</head>
+<body>
+
+<canvas id="gl" tabindex="-1"></canvas>
+
+<div id="hud">
+  <div id="brand">
+    <div class="orb"></div>
+    <h1>Particula</h1>
+    <span class="ver">LAB</span>
+  </div>
+  <div id="stats">
+    <span><b id="fps">60</b> FPS</span>
+    <span class="sep"></span>
+    <span><b id="pcount">0</b> PARTICLES</span>
+    <span class="sep"></span>
+    <span id="resBadge">GPU</span>
+  </div>
+</div>
+
+<aside id="panelLeft" class="panel">
+  <div class="sec">
+    <h2>Typography</h2>
+    <textarea id="textInput" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Type anything…">PARTICULA</textarea>
+    <div class="chips" id="fontChips"></div>
+    <div id="typeControls"></div>
+  </div>
+  <div class="sec">
+    <h2>Presets</h2>
+    <div class="chips" id="presetChips"></div>
+  </div>
+</aside>
+
+<aside id="panelRight" class="panel">
+  <div class="sec">
+    <h2>Appearance</h2>
+    <div class="chips" id="colorModeChips"></div>
+    <div id="colorPickers"></div>
+    <div id="appearControls"></div>
+  </div>
+  <div class="sec">
+    <h2>Motion</h2>
+    <div id="motionControls"></div>
+  </div>
+  <div class="sec">
+    <h2>Field Effects</h2>
+    <div id="fxControls"></div>
+  </div>
+</aside>
+
+<div id="toolbar">
+  <button class="tbtn primary" id="btnExplode" aria-label="Explode"><span class="ico">💥</span><span class="lbl">Explode</span></button>
+  <button class="tbtn" id="btnImplode" aria-label="Implode"><span class="ico">🌀</span><span class="lbl">Implode</span></button>
+  <div class="tdiv"></div>
+  <button class="tbtn" id="btnTrails" aria-label="Trails"><span class="ico">✳️</span><span class="lbl">Trails</span></button>
+  <button class="tbtn" id="btnRandom" aria-label="Randomize"><span class="ico">🎲</span><span class="lbl">Randomize</span></button>
+  <div class="tdiv"></div>
+  <button class="tbtn" id="btnShot" aria-label="Capture"><span class="ico">📷</span><span class="lbl">Capture</span></button>
+  <button class="tbtn" id="btnFull" aria-label="Fullscreen"><span class="ico">⛶</span><span class="lbl">Fullscreen</span></button>
+  <button class="tbtn" id="btnReset" aria-label="Reset"><span class="ico">↺</span><span class="lbl">Reset</span></button>
+  <div class="tdiv"></div>
+  <button class="tbtn" id="btnType" aria-label="Text panel"><span class="ico">Aa</span><span class="lbl">Type</span></button>
+  <button class="tbtn" id="btnFx" aria-label="Effects panel"><span class="ico">✦</span><span class="lbl">FX</span></button>
+</div>
+
+<div id="toast"></div>
+
+<div id="fallback">
+  <h2>WebGL Unavailable</h2>
+  <p>This experience requires WebGL 2. Please enable hardware acceleration or try a modern browser such as Chrome, Edge, Firefox or Safari.</p>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+/* ================================================================
+   PARTICULA — Text-to-Particle Laboratory
+   GPU particle engine · custom GLSL · Three.js
+   Mobile-optimized edition
+   ================================================================ */
+import * as THREE from 'three';
+
+THREE.ColorManagement.enabled = false;
+
+/* ----------------------------------------------------------------
+   0 · ENVIRONMENT / CAPABILITY DETECTION
+---------------------------------------------------------------- */
+const IS_TOUCH   = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+const IS_MOBILE  = IS_TOUCH && (
+                   /Android|iPhone|iPad|iPod|Mobile|Silk|Opera Mini/i.test(navigator.userAgent)
+                   || Math.min(window.innerWidth, window.innerHeight) < 820
+                 );
+const CORES      = navigator.hardwareConcurrency || 4;
+const IS_LOW_END = IS_MOBILE && CORES <= 4;
+const IS_IOS     = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+const DPR_CAP       = IS_MOBILE ? (IS_LOW_END ? 1.25 : 1.5) : 2;
+const MAX_PARTICLES = IS_LOW_END ? 35000 : (IS_MOBILE ? 65000 : 170000);
+const SAMPLE_BASE_W = IS_MOBILE ? 900 : 1200;
+const SAMPLE_STRIDE = IS_LOW_END ? 3 : (IS_MOBILE ? 2 : 2);
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({
+    canvas: document.getElementById('gl'),
+    antialias: false,
+    alpha: false,
+    depth: false,
+    stencil: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true
+  });
+} catch (err) {
+  document.getElementById('fallback').style.display = 'flex';
+  throw err;
+}
+
+let pixelRatio = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.autoClear = false;
+renderer.setClearColor(0x000000, 1);
+
+const IS_WEBGL2 = renderer.capabilities.isWebGL2;
+document.getElementById('resBadge').textContent =
+  IS_MOBILE ? (IS_LOW_END ? 'MOBILE·LOW' : 'MOBILE') : (IS_WEBGL2 ? 'GPU·2' : 'GPU·1');
+
+/* ----------------------------------------------------------------
+   1 · STATE
+---------------------------------------------------------------- */
+const DEFAULT_STATE = {
+  text: 'PARTICULA',
+  font: 0,
+  fontSize: IS_MOBILE ? 240 : 300,
+  letterSpacing: 0.02,
+  lineHeight: 1.06,
+  density: IS_MOBILE ? 0.55 : 0.55,
+  psize: IS_MOBILE ? 1.9 : 1.7,
+  colorMode: 1,
+  colorA: '#7b5cff',
+  colorB: '#28e0ff',
+  colorC: '#ff2f87',
+  glow: 1.0,
+  turb: 0.12,
+  wave: 0.0,
+  gravity: 0.0,
+  vortex: 0.0,
+  disperse: 0.0,
+  electric: 0.0,
+  mouseStr: IS_MOBILE ? 1.05 : 0.85,
+  mouseRad: IS_MOBILE ? 210 : 260,
+  trails: 0.0,
+  tilt: IS_MOBILE ? 0.22 : 0.4
+};
+
+const state = Object.assign({}, DEFAULT_STATE);
+
+const FONTS = [
+  { name: 'Grotesk', css: '"Helvetica Neue", Helvetica, Arial, sans-serif', weight: 900 },
+  { name: 'Impact',  css: 'Impact, "Arial Black", "Helvetica Neue", sans-serif', weight: 400 },
+  { name: 'Serif',   css: 'Georgia, "Times New Roman", Times, serif', weight: 700 },
+  { name: 'Mono',    css: '"Courier New", Courier, monospace', weight: 700 },
+  { name: 'Rounded', css: '"Trebuchet MS", Verdana, Geneva, sans-serif', weight: 700 }
+];
+
+const COLOR_MODES = ['Solid', 'Gradient', 'Radial', 'Rainbow', 'Fire', 'Smoke'];
+
+const PRESETS = {
+  Neon:      { colorMode: 1, colorA: '#00e5ff', colorB: '#b14bff', colorC: '#ff2f87', glow: 1.45, turb: 0.07, wave: 0.0, vortex: 0.0, gravity: 0.0, trails: 0.58, psize: 1.5, mouseStr: 0.95, electric: 0.0, disperse: 0.0 },
+  Fire:      { colorMode: 4, colorA: '#fff0a6', colorB: '#ff8a00', colorC: '#ff1e00', glow: 1.35, turb: 0.32, wave: 0.10, gravity: 0.05, trails: 0.62, psize: 1.85, mouseStr: 1.15, electric: 0.05, vortex: 0.0, disperse: 0.0 },
+  Galaxy:    { colorMode: 3, colorA: '#7b5cff', colorB: '#28e0ff', colorC: '#ff2f87', glow: 1.25, turb: 0.10, vortex: 0.34, wave: 0.0, gravity: 0.0, trails: 0.70, psize: 1.35, mouseStr: 0.65, electric: 0.0, disperse: 0.0 },
+  Smoke:     { colorMode: 5, colorA: '#8899aa', colorB: '#ffffff', colorC: '#334455', glow: 0.95, turb: 0.55, wave: 0.18, vortex: 0.0, gravity: 0.12, trails: 0.76, psize: 2.5, mouseStr: 0.45, electric: 0.0, disperse: 0.0 },
+  Rainbow:   { colorMode: 3, colorA: '#ff2f87', colorB: '#28e0ff', colorC: '#ffe14d', glow: 1.25, turb: 0.05, wave: 0.06, vortex: 0.0, gravity: 0.0, trails: 0.45, psize: 1.4, mouseStr: 0.8, electric: 0.0, disperse: 0.0 },
+  Electric:  { colorMode: 2, colorA: '#00ffe1', colorB: '#0066ff', colorC: '#ffffff', glow: 1.55, turb: 0.04, electric: 0.65, trails: 0.66, psize: 1.45, wave: 0.0, vortex: 0.0, gravity: 0.0, mouseStr: 1.0, disperse: 0.0 },
+  Minimal:   { colorMode: 0, colorA: '#ffffff', colorB: '#ffffff', colorC: '#ffffff', glow: 1.0, turb: 0.015, wave: 0.0, vortex: 0.0, gravity: 0.0, trails: 0.0, psize: 1.2, mouseStr: 0.6, electric: 0.0, disperse: 0.0 }
+};
+
+/* ----------------------------------------------------------------
+   2 · SHARED GLSL
+---------------------------------------------------------------- */
+const GLSL_NOISE = /* glsl */`
+float hash13(vec3 p){
+  p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float vnoise(vec3 x){
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  float n000 = hash13(i + vec3(0.0, 0.0, 0.0));
+  float n100 = hash13(i + vec3(1.0, 0.0, 0.0));
+  float n010 = hash13(i + vec3(0.0, 1.0, 0.0));
+  float n110 = hash13(i + vec3(1.0, 1.0, 0.0));
+  float n001 = hash13(i + vec3(0.0, 0.0, 1.0));
+  float n101 = hash13(i + vec3(1.0, 0.0, 1.0));
+  float n011 = hash13(i + vec3(0.0, 1.0, 1.0));
+  float n111 = hash13(i + vec3(1.0, 1.0, 1.0));
+  return mix(
+    mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y),
+    mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y),
+    u.z
+  );
+}
+vec3 hsv2rgb(vec3 c){
+  vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+`;
+
+/* ----------------------------------------------------------------
+   3 · PARTICLE SHADERS
+---------------------------------------------------------------- */
+const PARTICLE_VERT = /* glsl */`
+precision highp float;
+
+attribute vec3  aTarget;
+attribute vec3  aPrev;
+attribute vec3  aScatter;
+attribute float aSeed;
+attribute float aSizeR;
+
+uniform float uTime;
+uniform float uMorph;
+uniform float uExplode;
+uniform float uImplode;
+uniform float uTurb;
+uniform float uWave;
+uniform float uGravity;
+uniform float uVortex;
+uniform float uDisperse;
+uniform float uElectric;
+uniform float uSize;
+uniform float uMouseStr;
+uniform float uMouseRad;
+uniform vec3  uMouse;
+uniform vec3  uColorA;
+uniform vec3  uColorB;
+uniform vec3  uColorC;
+uniform float uColorMode;
+uniform float uGlow;
+
+varying vec3  vColor;
+varying float vAlpha;
+
+${GLSL_NOISE}
+
+void main(){
+  float stag = aSeed * 0.5;
+  float mt = clamp((uMorph - stag) / max(1.0 - stag, 0.0001), 0.0, 1.0);
+  mt = mt * mt * (3.0 - 2.0 * mt);
+
+  vec3 p = mix(aPrev, aTarget, mt);
+  vec3 sdir = normalize(aScatter + vec3(0.0001));
+
+  p += sdir * uDisperse * (90.0 + aSeed * 320.0);
+
+  p += sdir * uExplode * (320.0 + aSeed * 620.0);
+  p.xy *= (1.0 - uImplode * 0.9);
+  p.z  *= (1.0 - uImplode * 0.9);
+  p += sdir * uImplode * 45.0;
+
+  if (uTurb > 0.001){
+    vec3 np = p * 0.0055 + vec3(uTime * 0.14, uTime * 0.11, uTime * 0.09);
+    float n1 = vnoise(np);
+    float n2 = vnoise(np + 31.4);
+    float n3 = vnoise(np + 77.7);
+    p += (vec3(n1, n2, n3) - 0.5) * uTurb * (150.0 + aSeed * 130.0);
+  }
+
+  if (uWave > 0.001){
+    p.z += sin(p.x * 0.012 + uTime * 2.2) * uWave * 95.0;
+    p.y += sin(p.x * 0.020 + uTime * 1.7) * uWave * 26.0;
+  }
+
+  if (uGravity > 0.001){
+    float wob = 0.7 + 0.3 * sin(uTime * 2.5 + aSeed * 6.2831);
+    p.y -= uGravity * (28.0 + aSeed * 230.0) * wob;
+  }
+
+  if (uVortex > 0.001){
+    float rad = length(p.xy);
+    float ang = uVortex * (2.2 / (1.0 + rad * 0.006)) * uTime;
+    float ca = cos(ang), sa = sin(ang);
+    p.xy = mat2(ca, -sa, sa, ca) * p.xy;
+    p.z += uVortex * sin(rad * 0.010 - uTime * 1.5) * 130.0;
+  }
+
+  if (uElectric > 0.001){
+    float f = uTime * 42.0 + aSeed * 137.0;
+    p += vec3(sin(f), sin(f * 1.7 + 1.3), sin(f * 2.3 + 2.7)) * uElectric * 20.0;
+  }
+
+  if (abs(uMouseStr) > 0.0005){
+    vec3 md = p - uMouse;
+    float d2 = dot(md, md);
+    float fall = exp(-d2 / (uMouseRad * uMouseRad));
+    p += normalize(md + vec3(0.0001)) * uMouseStr * fall * 175.0;
+  }
+
+  vec3 col;
+  float m = uColorMode;
+  if (m < 0.5){
+    col = uColorA;
+  } else if (m < 1.5){
+    float f = clamp(p.y / 520.0 * 0.5 + 0.5, 0.0, 1.0);
+    col = mix(uColorA, uColorB, f);
+  } else if (m < 2.5){
+    float f = clamp(length(p.xy) / 640.0, 0.0, 1.0);
+    col = mix(uColorA, mix(uColorB, uColorC, f), smoothstep(0.0, 1.0, f));
+  } else if (m < 3.5){
+    float h = fract(length(p.xy) * 0.0013 + p.z * 0.0006 + uTime * 0.025);
+    col = hsv2rgb(vec3(h, 0.88, 1.0));
+  } else if (m < 4.5){
+    float f = clamp(vnoise(p * 0.010 + vec3(0.0, uTime * 1.25, 0.0)) * 1.55 - 0.22, 0.0, 1.0);
+    col = mix(uColorC, uColorB, f);
+    col = mix(col, uColorA, smoothstep(0.55, 1.0, f));
+    col *= 0.72 + 0.85 * f;
+  } else {
+    float f = clamp(vnoise(p * 0.006 + vec3(uTime * 0.22)), 0.0, 1.0);
+    col = mix(uColorA, uColorB, f) * (0.45 + 0.85 * f);
+  }
+
+  vColor = col * uGlow;
+  vAlpha = 0.55 + 0.45 * aSizeR;
+
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+
+  float sz = uSize * (0.55 + aSizeR * 1.15) * (2100.0 / max(-mv.z, 1.0));
+  gl_PointSize = clamp(sz, 0.7, 46.0);
+}
+`;
+
+const PARTICLE_FRAG = /* glsl */`
+precision highp float;
+varying vec3  vColor;
+varying float vAlpha;
+void main(){
+  vec2 d = gl_PointCoord - 0.5;
+  float r2 = dot(d, d);
+  if (r2 > 0.25) discard;
+  float a = 1.0 - r2 * 4.0;
+  a = pow(a, 1.55);
+  float core = a * a * a;
+  vec3 c = vColor * (0.72 + core * 1.75);
+  gl_FragColor = vec4(c, a * vAlpha);
+}
+`;
+
+/* ----------------------------------------------------------------
+   4 · SCENE
+---------------------------------------------------------------- */
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 1, 9000);
+const BASE_Z = 1000;
+camera.position.set(0, 0, BASE_Z);
+
+const group = new THREE.Group();
+scene.add(group);
+
+const VIEW_H_BASE = 2 * Math.tan((camera.fov * Math.PI) / 360) * BASE_Z;
+
+/* ---- attributes ---- */
+const geo = new THREE.BufferGeometry();
+
+const posDummy = new Float32Array(MAX_PARTICLES * 3);
+const tgtArr   = new Float32Array(MAX_PARTICLES * 3);
+const prevArr  = new Float32Array(MAX_PARTICLES * 3);
+const scatArr  = new Float32Array(MAX_PARTICLES * 3);
+const seedArr  = new Float32Array(MAX_PARTICLES);
+const sizeArr  = new Float32Array(MAX_PARTICLES);
+
+for (let i = 0; i < MAX_PARTICLES; i++) {
+  const u  = Math.random() * 2 - 1;
+  const th = Math.random() * Math.PI * 2;
+  const rr = Math.sqrt(Math.max(0, 1 - u * u));
+  const sx = Math.cos(th) * rr;
+  const sy = Math.sin(th) * rr;
+  const sz = u;
+
+  const i3 = i * 3;
+  scatArr[i3]     = sx;
+  scatArr[i3 + 1] = sy;
+  scatArr[i3 + 2] = sz;
+
+  seedArr[i] = Math.random();
+  sizeArr[i] = Math.random();
+
+  const R = 700 + Math.random() * 950;
+  tgtArr[i3]     = sx * R;
+  tgtArr[i3 + 1] = sy * R;
+  tgtArr[i3 + 2] = sz * R * 0.55;
+
+  prevArr[i3]     = tgtArr[i3];
+  prevArr[i3 + 1] = tgtArr[i3 + 1];
+  prevArr[i3 + 2] = tgtArr[i3 + 2];
+}
+
+const attrPosition = new THREE.BufferAttribute(posDummy, 3);
+const attrTarget   = new THREE.BufferAttribute(tgtArr, 3);
+const attrPrev     = new THREE.BufferAttribute(prevArr, 3);
+const attrScatter  = new THREE.BufferAttribute(scatArr, 3);
+const attrSeed     = new THREE.BufferAttribute(seedArr, 1);
+const attrSizeR    = new THREE.BufferAttribute(sizeArr, 1);
+
+attrTarget.setUsage(THREE.DynamicDrawUsage);
+attrPrev.setUsage(THREE.DynamicDrawUsage);
+
+geo.setAttribute('position', attrPosition);
+geo.setAttribute('aTarget',  attrTarget);
+geo.setAttribute('aPrev',    attrPrev);
+geo.setAttribute('aScatter', attrScatter);
+geo.setAttribute('aSeed',    attrSeed);
+geo.setAttribute('aSizeR',   attrSizeR);
+geo.setDrawRange(0, 0);
+geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 6000);
+
+/* ---- uniforms ---- */
+const uniforms = {
+  uTime:      { value: 0 },
+  uMorph:     { value: 0 },
+  uExplode:   { value: 0 },
+  uImplode:   { value: 0 },
+  uTurb:      { value: state.turb },
+  uWave:      { value: state.wave },
+  uGravity:   { value: state.gravity },
+  uVortex:    { value: state.vortex },
+  uDisperse:  { value: state.disperse },
+  uElectric:  { value: state.electric },
+  uSize:      { value: state.psize * pixelRatio * 2.0 },
+  uMouseStr:  { value: 0 },
+  uMouseRad:  { value: state.mouseRad },
+  uMouse:     { value: new THREE.Vector3(999999, 999999, 0) },
+  uColorA:    { value: new THREE.Color(state.colorA) },
+  uColorB:    { value: new THREE.Color(state.colorB) },
+  uColorC:    { value: new THREE.Color(state.colorC) },
+  uColorMode: { value: state.colorMode },
+  uGlow:      { value: state.glow }
+};
+
+const particleMat = new THREE.ShaderMaterial({
+  uniforms,
+  vertexShader: PARTICLE_VERT,
+  fragmentShader: PARTICLE_FRAG,
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthTest: false,
+  depthWrite: false
+});
+
+const points = new THREE.Points(geo, particleMat);
+points.frustumCulled = false;
+group.add(points);
+
+/* ----------------------------------------------------------------
+   5 · COMPOSITE PIPELINE
+---------------------------------------------------------------- */
+const quadScene = new THREE.Scene();
+const quadCam   = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quadGeo   = new THREE.PlaneGeometry(2, 2);
+
+const QUAD_VERT = /* glsl */`
+varying vec2 vUv;
+void main(){
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+const FADE_FRAG = /* glsl */`
+precision highp float;
+uniform sampler2D tDiffuse;
+uniform float uFade;
+varying vec2 vUv;
+void main(){
+  vec3 c = texture2D(tDiffuse, vUv).rgb * uFade;
+  gl_FragColor = vec4(c, 1.0);
+}
+`;
+
+const BLIT_FRAG = /* glsl */`
+precision highp float;
+uniform sampler2D tDiffuse;
+uniform float uTime;
+uniform vec2  uRes;
+varying vec2 vUv;
+
+void main(){
+  vec2 c = vUv - 0.5;
+  float r2 = dot(c, c);
+  vec2 uv = 0.5 + c * (1.0 + r2 * 0.055);
+  vec3 col = texture2D(tDiffuse, uv).rgb;
+  col = vec3(1.0) - exp(-col * 1.42);
+  col *= 1.0 - r2 * 0.62;
+  col += vec3(0.006, 0.008, 0.017) * (1.0 - r2 * 1.8);
+  float g = fract(sin(dot(vUv * uRes + uTime * 60.0, vec2(12.9898, 78.233))) * 43758.5453);
+  col += (g - 0.5) * 0.014;
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+const fadeMat = new THREE.ShaderMaterial({
+  uniforms: { tDiffuse: { value: null }, uFade: { value: 0 } },
+  vertexShader: QUAD_VERT,
+  fragmentShader: FADE_FRAG,
+  depthTest: false,
+  depthWrite: false
+});
+
+const blitMat = new THREE.ShaderMaterial({
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime:    { value: 0 },
+    uRes:     { value: new THREE.Vector2(1, 1) }
+  },
+  vertexShader: QUAD_VERT,
+  fragmentShader: BLIT_FRAG,
+  depthTest: false,
+  depthWrite: false
+});
+
+const quadMesh = new THREE.Mesh(quadGeo, fadeMat);
+quadMesh.frustumCulled = false;
+quadScene.add(quadMesh);
+
+let rtA = null, rtB = null;
+
+function createRenderTargets() {
+  const w = Math.max(2, Math.floor(window.innerWidth  * pixelRatio));
+  const h = Math.max(2, Math.floor(window.innerHeight * pixelRatio));
+
+  if (rtA) { rtA.dispose(); rtA = null; }
+  if (rtB) { rtB.dispose(); rtB = null; }
+
+  const opts = {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    type: IS_WEBGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    depthBuffer: false,
+    stencilBuffer: false,
+    generateMipmaps: false
+  };
+
+  try {
+    rtA = new THREE.WebGLRenderTarget(w, h, opts);
+    rtB = new THREE.WebGLRenderTarget(w, h, opts);
+  } catch (e) {
+    opts.type = THREE.UnsignedByteType;
+    rtA = new THREE.WebGLRenderTarget(w, h, opts);
+    rtB = new THREE.WebGLRenderTarget(w, h, opts);
+  }
+
+  blitMat.uniforms.uRes.value.set(w, h);
+}
+
+/* ----------------------------------------------------------------
+   6 · TEXT SAMPLING
+---------------------------------------------------------------- */
+const sampleCanvas = document.createElement('canvas');
+const sctx = sampleCanvas.getContext('2d', { willReadFrequently: true, alpha: true });
+
+let SAMPLE_W = 1200;
+let SAMPLE_H = 700;
+let worldPerPx = 1;
+let scratchPts = new Float32Array(SAMPLE_W * SAMPLE_H);
+
+function computeSampleSize() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  let w = SAMPLE_BASE_W;
+  let h = Math.round(w / aspect);
+  if (h < 420) { h = 420; w = Math.round(h * aspect); }
+  if (h > 1200) { h = 1200; w = Math.round(h * aspect); }
+  if (w > 2200) { w = 2200; h = Math.round(w / aspect); }
+
+  SAMPLE_W = Math.max(64, w);
+  SAMPLE_H = Math.max(64, h);
+  sampleCanvas.width = SAMPLE_W;
+  sampleCanvas.height = SAMPLE_H;
+
+  const viewW = VIEW_H_BASE * aspect;
+  worldPerPx = viewW / SAMPLE_W;
+  scratchPts = new Float32Array(Math.ceil((SAMPLE_W / SAMPLE_STRIDE) * (SAMPLE_H / SAMPLE_STRIDE)) + 64);
+}
+
+function measureLine(ctx, str, spacing) {
+  const n = Array.from(str).length;
+  if (n === 0) return 0;
+  return ctx.measureText(str).width + spacing * (n - 1);
+}
+
+function wrapLines(ctx, text, maxW, spacing) {
+  const out = [];
+  const paragraphs = String(text).split('\n');
+  for (let p = 0; p < paragraphs.length; p++) {
+    const para = paragraphs[p];
+    if (para.length === 0) { out.push(''); continue; }
+    const words = para.split(/\s+/);
+    let cur = '';
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const test = cur.length ? cur + ' ' + w : w;
+      if (cur.length && measureLine(ctx, test, spacing) > maxW) {
+        out.push(cur);
+        cur = w;
+      } else { cur = test; }
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
+function drawLineCentered(ctx, str, cx, cy, spacing) {
+  const chars = Array.from(str);
+  if (chars.length === 0) return;
+  const widths = new Array(chars.length);
+  let total = 0;
+  for (let i = 0; i < chars.length; i++) {
+    const w = ctx.measureText(chars[i]).width;
+    widths[i] = w;
+    total += w;
+  }
+  total += spacing * (chars.length - 1);
+  let x = cx - total * 0.5;
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], x, cy);
+    x += widths[i] + spacing;
+  }
+}
+
+function sampleTextPoints() {
+  const cw = SAMPLE_W;
+  const ch = SAMPLE_H;
+
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.clearRect(0, 0, cw, ch);
+  sctx.fillStyle = '#ffffff';
+  sctx.textAlign = 'left';
+  sctx.textBaseline = 'middle';
+
+  const fam = FONTS[state.font] || FONTS[0];
+  const maxW = cw * 0.90;
+  const maxH = ch * 0.86;
+
+  let fs = Math.max(8, state.fontSize * (cw / 1200));
+  let lines = [];
+  let spacing = 0;
+
+  for (let iter = 0; iter < 60; iter++) {
+    spacing = state.letterSpacing * fs;
+    sctx.font = `${fam.weight} ${fs}px ${fam.css}`;
+    lines = wrapLines(sctx, state.text, maxW, spacing);
+    let maxLineW = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const lw = measureLine(sctx, lines[i], spacing);
+      if (lw > maxLineW) maxLineW = lw;
+    }
+    const totalH = lines.length * fs * state.lineHeight;
+    if ((maxLineW <= maxW && totalH <= maxH) || fs <= 9) break;
+    fs *= 0.93;
+  }
+
+  if (lines.length === 0) return null;
+
+  const lineH = fs * state.lineHeight;
+  const startY = ch * 0.5 - ((lines.length - 1) * lineH) * 0.5;
+
+  for (let i = 0; i < lines.length; i++) {
+    drawLineCentered(sctx, lines[i], cw * 0.5, startY + i * lineH, spacing);
+  }
+
+  const img = sctx.getImageData(0, 0, cw, ch).data;
+  const stride = SAMPLE_STRIDE;
+  const halfW = cw * 0.5;
+  const halfH = ch * 0.5;
+
+  let n = 0;
+  const pts = scratchPts;
+  const cap = pts.length;
+
+  for (let y = 0; y < ch; y += stride) {
+    const rowOff = y * cw;
+    for (let x = 0; x < cw; x += stride) {
+      if (img[(rowOff + x) * 4 + 3] > 128) {
+        if (n + 2 > cap) break;
+        pts[n++] = (x - halfW) * worldPerPx;
+        pts[n++] = -(y - halfH) * worldPerPx;
+      }
+    }
+  }
+
+  if (n === 0) return null;
+  return pts.subarray(0, n);
+}
+
+/* ----------------------------------------------------------------
+   7 · REBUILD
+---------------------------------------------------------------- */
+let activeCount = 0;
+let morphT = 0;
+let morphing = false;
+const MORPH_DURATION = IS_MOBILE ? 0.85 : 1.15;
+
+function rebuild() {
+  const pts = sampleTextPoints();
+  if (!pts) return;
+
+  const S = pts.length / 2;
+  const N = Math.min(MAX_PARTICLES, Math.max(400, Math.floor(state.density * MAX_PARTICLES)));
+
+  prevArr.set(tgtArr);
+
+  const jitter = worldPerPx * 2 * 0.55;
+
+  for (let i = 0; i < N; i++) {
+    const si = ((i * S / N) | 0) * 2;
+    const x = pts[si];
+    const y = pts[si + 1];
+    const i3 = i * 3;
+    tgtArr[i3]     = x + (Math.random() - 0.5) * jitter;
+    tgtArr[i3 + 1] = y + (Math.random() - 0.5) * jitter;
+    tgtArr[i3 + 2] = (Math.random() - 0.5) * 14.0;
+  }
+
+  attrTarget.needsUpdate = true;
+  attrPrev.needsUpdate   = true;
+
+  geo.setDrawRange(0, N);
+  activeCount = N;
+
+  morphT = 0;
+  morphing = true;
+  uniforms.uMorph.value = 0;
+
+  updateParticleCountHUD();
+}
+
+let rebuildScheduled = false;
+function requestRebuild() {
+  if (rebuildScheduled) return;
+  rebuildScheduled = true;
+  requestAnimationFrame(() => {
+    rebuildScheduled = false;
+    rebuild();
+  });
+}
+
+const pcountEl = document.getElementById('pcount');
+const fpsEl = document.getElementById('fps');
+function updateParticleCountHUD() {
+  pcountEl.textContent = activeCount.toLocaleString('en-US');
+}
+
+/* ----------------------------------------------------------------
+   8 · INTERACTION
+---------------------------------------------------------------- */
+const pointerNDC   = new THREE.Vector2(0, 0);
+const mouseWorld   = new THREE.Vector3(999999, 999999, 0);
+const mouseLocal   = new THREE.Vector3(999999, 999999, 0);
+const smoothMouse  = new THREE.Vector3(999999, 999999, 0);
+let   mouseActive  = 0;
+let   pointerInside = false;
+let   lastPointerType = 'mouse';
+
+const raycaster = new THREE.Raycaster();
+const planeZ0   = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
+let explodeAmt = 0;
+let implodeAmt = 0;
+let camZTarget = BASE_Z;
+let time = 0;
+
+function triggerExplode(power = 1) {
+  explodeAmt = Math.min(explodeAmt + power, 1.8);
+}
+function triggerImplode(power = 1) {
+  implodeAmt = Math.min(implodeAmt + power, 1.8);
+}
+function supernova() {
+  triggerExplode(1.8);
+  toast('SUPERNOVA');
+}
+
+function updatePointerFromClient(clientX, clientY) {
+  pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+  pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+}
+
+function onPointerMove(e) {
+  updatePointerFromClient(e.clientX, e.clientY);
+  pointerInside = true;
+}
+
+const canvasEl = renderer.domElement;
+
+/* ---- touch pointer state ---- */
+const touchState = { down: false, startX: 0, startY: 0, moved: false, id: -1 };
+
+/* ---- pinch state ---- */
+let pinchStartDist = 0;
+let pinchStartZ = BASE_Z;
+
+canvasEl.addEventListener('pointerdown', (e) => {
+  lastPointerType = e.pointerType;
+  onPointerMove(e);
+
+  if (e.pointerType !== 'mouse') {
+    touchState.down = true;
+    touchState.startX = e.clientX;
+    touchState.startY = e.clientY;
+    touchState.moved = false;
+    touchState.id = e.pointerId;
+    try { canvasEl.setPointerCapture(e.pointerId); } catch(_) {}
+  }
+}, { passive: true });
+
+canvasEl.addEventListener('pointermove', (e) => {
+  onPointerMove(e);
+
+  if (touchState.down && e.pointerId === touchState.id) {
+    const dx = e.clientX - touchState.startX;
+    const dy = e.clientY - touchState.startY;
+    if (Math.hypot(dx, dy) > 10) touchState.moved = true;
+  }
+}, { passive: true });
+
+canvasEl.addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'mouse' && touchState.down && e.pointerId === touchState.id) {
+    if (!touchState.moved) {
+      triggerExplode(1.0);
+    }
+    touchState.down = false;
+    touchState.id = -1;
+  }
+}, { passive: true });
+
+canvasEl.addEventListener('pointercancel', () => {
+  touchState.down = false;
+  touchState.id = -1;
+  pointerInside = false;
+}, { passive: true });
+
+canvasEl.addEventListener('pointerleave', () => {
+  pointerInside = false;
+}, { passive: true });
+
+canvasEl.addEventListener('click', (e) => {
+  if (lastPointerType === 'touch') return;
+  onPointerMove(e);
+  triggerExplode(1.0);
+});
+
+canvasEl.addEventListener('dblclick', (e) => {
+  e.preventDefault();
+  onPointerMove(e);
+  supernova();
+});
+
+/* prevent long-press menu */
+canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+/* ---- wheel zoom (desktop) ---- */
+canvasEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  camZTarget = Math.max(380, Math.min(2400, camZTarget + e.deltaY * 0.55));
+}, { passive: false });
+
+/* ---- pinch zoom (touch) ---- */
+canvasEl.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    pinchStartDist = Math.hypot(dx, dy);
+    pinchStartZ = camZTarget;
+    touchState.moved = true;
+  }
+}, { passive: true });
+
+canvasEl.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2 && pinchStartDist > 0) {
+    e.preventDefault();
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const d = Math.hypot(dx, dy);
+    const ratio = pinchStartDist / Math.max(d, 1);
+    camZTarget = Math.max(380, Math.min(2400, pinchStartZ * ratio));
+  }
+}, { passive: false });
+
+canvasEl.addEventListener('touchend', () => {
+  pinchStartDist = 0;
+}, { passive: true });
+
+/* ---- keyboard ---- */
+window.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+
+  switch (e.key.toLowerCase()) {
+    case ' ':
+      e.preventDefault();
+      triggerExplode(1.0); break;
+    case 'i':
+      triggerImplode(1.0); break;
+    case 'r':
+      randomize(); break;
+    case 't':
+      toggleTrails(); break;
+    case 'c':
+      state.colorMode = (state.colorMode + 1) % COLOR_MODES.length;
+      uniforms.uColorMode.value = state.colorMode;
+      syncUI();
+      toast('COLOR · ' + COLOR_MODES[state.colorMode].toUpperCase());
+      break;
+    case 'g':
+      state.vortex = state.vortex > 0.01 ? 0 : 0.35;
+      syncUI();
+      toast(state.vortex > 0 ? 'GALAXY ON' : 'GALAXY OFF');
+      break;
+    case 'f':
+      toggleFullscreen(); break;
+    case 'p':
+      requestCapture(); break;
+    case 'arrowup':
+      e.preventDefault();
+      state.density = Math.min(1, state.density + 0.05);
+      syncUI(); requestRebuild(); break;
+    case 'arrowdown':
+      e.preventDefault();
+      state.density = Math.max(0.05, state.density - 0.05);
+      syncUI(); requestRebuild(); break;
+  }
+});
+
+/* ----------------------------------------------------------------
+   9 · UI BUILDERS
+---------------------------------------------------------------- */
+const uiSetters = {};
+const fontChipsEl = document.getElementById('fontChips');
+const presetChipsEl = document.getElementById('presetChips');
+const colorModeChipsEl = document.getElementById('colorModeChips');
+const colorPickersEl = document.getElementById('colorPickers');
+const typeControlsEl = document.getElementById('typeControls');
+const appearControlsEl = document.getElementById('appearControls');
+const motionControlsEl = document.getElementById('motionControls');
+const fxControlsEl = document.getElementById('fxControls');
+
+function makeSlider(parent, { label, min, max, step, value, format, onInput }) {
+  const wrap = document.createElement('div');
+  wrap.className = 'ctrl';
+
+  const head = document.createElement('div');
+  head.className = 'ctrl-head';
+  const lab = document.createElement('span');
+  lab.textContent = label;
+  const val = document.createElement('span');
+  val.className = 'val';
+  val.textContent = format ? format(value) : String(value);
+  head.appendChild(lab);
+  head.appendChild(val);
+
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.min = min;
+  input.max = max;
+  input.step = step;
+  input.value = value;
+
+  input.addEventListener('input', () => {
+    const v = parseFloat(input.value);
+    val.textContent = format ? format(v) : String(v);
+    onInput(v);
+  });
+
+  wrap.appendChild(head);
+  wrap.appendChild(input);
+  parent.appendChild(wrap);
+
+  return {
+    set(v) {
+      input.value = v;
+      val.textContent = format ? format(v) : String(v);
+    }
+  };
+}
+
+function bindSlider(parent, key, label, min, max, step, format, onChange) {
+  const s = makeSlider(parent, {
+    label, min, max, step,
+    value: state[key],
+    format,
+    onInput(v) {
+      state[key] = v;
+      if (onChange) onChange(v);
+    }
+  });
+  uiSetters[key] = (v) => {
+    state[key] = v;
+    s.set(v);
+  };
+}
+
+function makeChips(container, items, activeIndex, onPick) {
+  container.innerHTML = '';
+  const buttons = [];
+  items.forEach((it, i) => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (i === activeIndex ? ' active' : '');
+    b.textContent = it;
+    b.addEventListener('click', () => {
+      buttons.forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      onPick(i);
+    });
+    container.appendChild(b);
+    buttons.push(b);
+  });
+  return buttons;
+}
+
+const fontButtons = makeChips(fontChipsEl, FONTS.map(f => f.name), state.font, (i) => {
+  state.font = i;
+  requestRebuild();
+});
+
+const presetButtons = makeChips(presetChipsEl, Object.keys(PRESETS), -1, (i) => {
+  applyPreset(Object.keys(PRESETS)[i]);
+});
+
+const colorModeButtons = makeChips(colorModeChipsEl, COLOR_MODES, state.colorMode, (i) => {
+  state.colorMode = i;
+  uniforms.uColorMode.value = i;
+});
+
+function makeColorRow(key, label) {
+  const row = document.createElement('div');
+  row.className = 'color-row';
+  const lab = document.createElement('label');
+  lab.textContent = label;
+  const inp = document.createElement('input');
+  inp.type = 'color';
+  inp.value = state[key];
+  inp.addEventListener('input', () => {
+    state[key] = inp.value;
+    updateColors();
+  });
+  row.appendChild(lab);
+  row.appendChild(inp);
+  colorPickersEl.appendChild(row);
+  uiSetters[key] = (v) => {
+    state[key] = v;
+    inp.value = v;
+    updateColors();
+  };
+}
+makeColorRow('colorA', 'Primary');
+makeColorRow('colorB', 'Secondary');
+makeColorRow('colorC', 'Tertiary');
+
+function updateColors() {
+  uniforms.uColorA.value.set(state.colorA);
+  uniforms.uColorB.value.set(state.colorB);
+  uniforms.uColorC.value.set(state.colorC);
+}
+updateColors();
+
+bindSlider(typeControlsEl, 'fontSize', 'Font Size', 60, 620, 2, v => Math.round(v), () => requestRebuild());
+bindSlider(typeControlsEl, 'letterSpacing', 'Letter Spacing', -0.12, 0.55, 0.005, v => v.toFixed(3) + 'em', () => requestRebuild());
+bindSlider(typeControlsEl, 'lineHeight', 'Line Height', 0.7, 2.0, 0.02, v => v.toFixed(2), () => requestRebuild());
+bindSlider(typeControlsEl, 'density', 'Particle Density', 0.05, 1.0, 0.01, v => Math.round(v * 100) + '%', () => requestRebuild());
+
+bindSlider(appearControlsEl, 'psize', 'Particle Size', 0.3, 5.0, 0.05, v => v.toFixed(2), v => {
+  uniforms.uSize.value = v * pixelRatio * 2.0;
+});
+bindSlider(appearControlsEl, 'glow', 'Glow Intensity', 0.2, 3.0, 0.05, v => v.toFixed(2), v => {
+  uniforms.uGlow.value = v;
+});
+
+bindSlider(motionControlsEl, 'turb', 'Turbulence', 0, 1.0, 0.01, v => v.toFixed(2), v => {
+  uniforms.uTurb.value = v;
+});
+bindSlider(motionControlsEl, 'wave', 'Wave Distortion', 0, 1.0, 0.01, v => v.toFixed(2), v => {
+  uniforms.uWave.value = v;
+});
+bindSlider(motionControlsEl, 'vortex', 'Galaxy Vortex', 0, 1.0, 0.01, v => v.toFixed(2), v => {
+  uniforms.uVortex.value = v;
+});
+bindSlider(motionControlsEl, 'electric', 'Electric Jitter', 0, 1.5, 0.01, v => v.toFixed(2), v => {
+  uniforms.uElectric.value = v;
+});
+bindSlider(motionControlsEl, 'gravity', 'Gravity Sag', 0, 1.0, 0.01, v => v.toFixed(2), v => {
+  uniforms.uGravity.value = v;
+});
+bindSlider(motionControlsEl, 'disperse', 'Dispersion', 0, 1.0, 0.01, v => v.toFixed(2), v => {
+  uniforms.uDisperse.value = v;
+});
+
+bindSlider(fxControlsEl, 'mouseStr', 'Mouse Force (−attr / +repel)', -1.5, 2.5, 0.05, v => v.toFixed(2));
+bindSlider(fxControlsEl, 'mouseRad', 'Field Radius', 60, 700, 5, v => Math.round(v), v => {
+  uniforms.uMouseRad.value = v;
+});
+bindSlider(fxControlsEl, 'trails', 'Particle Trails', 0, 0.95, 0.01, v => Math.round(v * 100) + '%');
+bindSlider(fxControlsEl, 'tilt', '3D Parallax', 0, 1.2, 0.02, v => v.toFixed(2));
+
+const textInputEl = document.getElementById('textInput');
+textInputEl.value = state.text;
+
+let textDebounce = null;
+textInputEl.addEventListener('input', () => {
+  state.text = textInputEl.value;
+  clearTimeout(textDebounce);
+  textDebounce = setTimeout(() => requestRebuild(), 140);
+});
+
+/* ---- toolbar ---- */
+document.getElementById('btnExplode').addEventListener('click', () => { triggerExplode(1.2); toast('EXPLODE'); });
+document.getElementById('btnImplode').addEventListener('click', () => { triggerImplode(1.2); toast('IMPLODE'); });
+
+const btnTrails = document.getElementById('btnTrails');
+function toggleTrails() {
+  state.trails = state.trails > 0.01 ? 0 : 0.62;
+  uiSetters.trails(state.trails);
+  btnTrails.classList.toggle('on', state.trails > 0.01);
+  toast(state.trails > 0 ? 'TRAILS ON' : 'TRAILS OFF');
+}
+btnTrails.addEventListener('click', toggleTrails);
+
+document.getElementById('btnRandom').addEventListener('click', randomize);
+document.getElementById('btnReset').addEventListener('click', resetAll);
+document.getElementById('btnShot').addEventListener('click', requestCapture);
+document.getElementById('btnFull').addEventListener('click', toggleFullscreen);
+
+document.getElementById('btnType').addEventListener('click', () => {
+  document.body.classList.toggle('showLeft');
+  document.body.classList.remove('showRight');
+});
+document.getElementById('btnFx').addEventListener('click', () => {
+  document.body.classList.toggle('showRight');
+  document.body.classList.remove('showLeft');
+});
+
+/* Close mobile panels when user taps the canvas */
+canvasEl.addEventListener('pointerdown', () => {
+  if (window.innerWidth <= 1000) {
+    document.body.classList.remove('showLeft', 'showRight');
+  }
+});
+
+/* ----------------------------------------------------------------
+   10 · ACTIONS
+---------------------------------------------------------------- */
+function syncUI() {
+  Object.keys(uiSetters).forEach(k => {
+    if (k in state) uiSetters[k](state[k]);
+  });
+  colorModeButtons.forEach((b, i) => b.classList.toggle('active', i === state.colorMode));
+  fontButtons.forEach((b, i) => b.classList.toggle('active', i === state.font));
+
+  uniforms.uColorMode.value = state.colorMode;
+  uniforms.uTurb.value = state.turb;
+  uniforms.uWave.value = state.wave;
+  uniforms.uVortex.value = state.vortex;
+  uniforms.uElectric.value = state.electric;
+  uniforms.uGravity.value = state.gravity;
+  uniforms.uDisperse.value = state.disperse;
+  uniforms.uGlow.value = state.glow;
+  uniforms.uMouseRad.value = state.mouseRad;
+  uniforms.uSize.value = state.psize * pixelRatio * 2.0;
+
+  updateColors();
+  btnTrails.classList.toggle('on', state.trails > 0.01);
+  textInputEl.value = state.text;
+}
+
+function applyPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+  Object.assign(state, p);
+  syncUI();
+  toast('PRESET · ' + name.toUpperCase());
+}
+
+function randomHex() {
+  const h = Math.floor(Math.random() * 360);
+  const s = 65 + Math.random() * 30;
+  const l = 45 + Math.random() * 25;
+  return hslToHex(h, s, l);
+}
+function hslToHex(h, s, l) {
+  s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const toHex = x => Math.round(x * 255).toString(16).padStart(2, '0');
+  return '#' + toHex(f(0)) + toHex(f(8)) + toHex(f(4));
+}
+
+function randomize() {
+  state.colorMode = Math.floor(Math.random() * COLOR_MODES.length);
+  state.colorA = randomHex();
+  state.colorB = randomHex();
+  state.colorC = randomHex();
+  state.turb = Math.random() * 0.42;
+  state.wave = Math.random() < 0.4 ? Math.random() * 0.35 : 0;
+  state.vortex = Math.random() < 0.3 ? Math.random() * 0.6 : 0;
+  state.gravity = Math.random() < 0.25 ? Math.random() * 0.3 : 0;
+  state.electric = Math.random() < 0.25 ? Math.random() * 0.7 : 0;
+  state.disperse = 0;
+  state.trails = Math.random() < 0.55 ? 0.3 + Math.random() * 0.5 : 0;
+  state.psize = 1.0 + Math.random() * 1.8;
+  state.glow = 0.8 + Math.random() * 1.2;
+  state.mouseStr = -0.4 + Math.random() * 2.0;
+  syncUI();
+  toast('RANDOMIZED');
+}
+
+function resetAll() {
+  Object.assign(state, DEFAULT_STATE);
+  syncUI();
+  camZTarget = BASE_Z;
+  explodeAmt = 0;
+  implodeAmt = 0;
+  requestRebuild();
+  toast('RESET');
+}
+
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1400);
+}
+
+function toggleFullscreen() {
+  const el = document.documentElement;
+  const fs = document.fullscreenElement || document.webkitFullscreenElement;
+  if (!fs) {
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => toast('NOT AVAILABLE'));
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    else toast('NOT SUPPORTED');
+  } else {
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }
+}
+
+let captureRequested = false;
+function requestCapture() {
+  captureRequested = true;
+  toast('CAPTURING');
+}
+function performCapture() {
+  try {
+    const url = renderer.domElement.toDataURL('image/png');
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    a.href = url;
+    a.download = `particula-${stamp}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast('SAVED');
+  } catch (e) {
+    toast('CAPTURE FAILED');
+  }
+}
+
+/* ----------------------------------------------------------------
+   11 · RESIZE / VIEWPORT (iOS safe)
+---------------------------------------------------------------- */
+let resizeDebounce = null;
+
+function handleResize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+
+  pixelRatio = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(w, h, false);
+
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+
+  createRenderTargets();
+  computeSampleSize();
+  uniforms.uSize.value = state.psize * pixelRatio * 2.0;
+
+  clearTimeout(resizeDebounce);
+  resizeDebounce = setTimeout(() => {
+    requestRebuild();
+  }, 180);
+}
+
+window.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', () => setTimeout(handleResize, 300));
+
+/* iOS address-bar height reflow */
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    clearTimeout(resizeDebounce);
+    resizeDebounce = setTimeout(handleResize, 200);
+  });
+}
+
+/* ----------------------------------------------------------------
+   12 · ANIMATION
+---------------------------------------------------------------- */
+const clock = new THREE.Clock();
+let lastTime = 0;
+let frameCount = 0;
+let fpsAccum = 0;
+let fpsValue = 60;
+let perfCheckTimer = 0;
+let qualityLevel = 0; // 0 = full, 1, 2, 3 = degraded
+
+function animate(now) {
+  requestAnimationFrame(animate);
+
+  const dtRaw = (now - lastTime) / 1000;
+  lastTime = now;
+  const dt = Math.min(Math.max(dtRaw, 0.0001), 0.05);
+  time += dt;
+
+  /* ---- FPS ---- */
+  frameCount++;
+  fpsAccum += dt;
+  if (fpsAccum >= 0.5) {
+    fpsValue = frameCount / fpsAccum;
+    fpsEl.textContent = Math.round(fpsValue);
+    frameCount = 0;
+    fpsAccum = 0;
+  }
+
+  /* ---- adaptive degradation ---- */
+  perfCheckTimer += dt;
+  if (perfCheckTimer > 3.0) {
+    perfCheckTimer = 0;
+    if (qualityLevel === 0 && fpsValue < 38) {
+      qualityLevel = 1;
+      pixelRatio = Math.min(1, pixelRatio);
+      renderer.setPixelRatio(pixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      createRenderTargets();
+      uniforms.uSize.value = state.psize * pixelRatio * 2.0;
+      toast('QUALITY · MEDIUM');
+    } else if (qualityLevel === 1 && fpsValue < 32) {
+      qualityLevel = 2;
+      if (activeCount > 30000) {
+        state.density = Math.max(0.2, state.density * 0.7);
+        syncUI();
+        requestRebuild();
+      }
+      toast('QUALITY · LOW');
+    } else if (qualityLevel === 2 && fpsValue < 26) {
+      qualityLevel = 3;
+      if (activeCount > 20000) {
+        state.density = Math.max(0.15, state.density * 0.75);
+        syncUI();
+        requestRebuild();
+      }
+      toast('QUALITY · MINIMAL');
+    }
+  }
+
+  /* ---- morph ---- */
+  if (morphing) {
+    morphT += dt / MORPH_DURATION;
+    if (morphT >= 1) { morphT = 1; morphing = false; }
+    uniforms.uMorph.value = morphT;
+  }
+
+  /* ---- impulses ---- */
+  explodeAmt *= Math.exp(-dt * 2.4);
+  if (explodeAmt < 0.0008) explodeAmt = 0;
+  implodeAmt *= Math.exp(-dt * 2.6);
+  if (implodeAmt < 0.0008) implodeAmt = 0;
+  uniforms.uExplode.value = explodeAmt;
+  uniforms.uImplode.value = implodeAmt;
+  uniforms.uTime.value = time;
+
+  /* ---- camera zoom ---- */
+  camera.position.z += (camZTarget - camera.position.z) * Math.min(1, dt * 6.0);
+
+  /* ---- parallax ---- */
+  const tilt = state.tilt;
+  const targetRotX = pointerNDC.y * 0.20 * tilt;
+  const targetRotY = pointerNDC.x * 0.34 * tilt + Math.sin(time * 0.35) * 0.03 * tilt;
+  group.rotation.x += (targetRotX - group.rotation.x) * Math.min(1, dt * 4.0);
+  group.rotation.y += (targetRotY - group.rotation.y) * Math.min(1, dt * 4.0);
+  group.updateMatrixWorld(true);
+
+  /* ---- mouse world position ---- */
+  if (pointerInside || mouseActive > 0.001) {
+    raycaster.setFromCamera(pointerNDC, camera);
+    if (raycaster.ray.intersectPlane(planeZ0, mouseWorld)) {
+      group.worldToLocal(mouseWorld);
+      mouseLocal.copy(mouseWorld);
+    }
+    mouseActive += (1 - mouseActive) * Math.min(1, dt * 8.0);
+  } else {
+    mouseActive += (0 - mouseActive) * Math.min(1, dt * 5.0);
+  }
+  smoothMouse.lerp(mouseLocal, Math.min(1, dt * 14.0));
+  uniforms.uMouse.value.copy(smoothMouse);
+  uniforms.uMouseStr.value = state.mouseStr * mouseActive;
+
+  /* ---- render ---- */
+  renderPipeline(dt);
+
+  /* ---- capture ---- */
+  if (captureRequested) {
+    captureRequested = false;
+    performCapture();
+  }
+}
+
+function renderPipeline(dt) {
+  if (!rtA || !rtB) return;
+
+  fadeMat.uniforms.tDiffuse.value = rtA.texture;
+  fadeMat.uniforms.uFade.value = state.trails;
+  quadMesh.material = fadeMat;
+  renderer.setRenderTarget(rtB);
+  renderer.render(quadScene, quadCam);
+
+  renderer.setRenderTarget(rtB);
+  renderer.render(scene, camera);
+
+  blitMat.uniforms.tDiffuse.value = rtB.texture;
+  blitMat.uniforms.uTime.value = time;
+  quadMesh.material = blitMat;
+  renderer.setRenderTarget(null);
+  renderer.render(quadScene, quadCam);
+
+  const tmp = rtA; rtA = rtB; rtB = tmp;
+}
+
+/* ----------------------------------------------------------------
+   13 · BOOT
+---------------------------------------------------------------- */
+function boot() {
+  createRenderTargets();
+  computeSampleSize();
+
+  morphT = 0;
+  morphing = true;
+  uniforms.uMorph.value = 0;
+
+  syncUI();
+  requestRebuild();
+
+  btnTrails.classList.toggle('on', state.trails > 0.01);
+
+  lastTime = performance.now();
+  requestAnimationFrame(animate);
+}
+
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  toast('CONTEXT LOST — RESTORING');
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  createRenderTargets();
+  computeSampleSize();
+  requestRebuild();
+  toast('CONTEXT RESTORED');
+});
+
+boot();
+
+window.PARTICULA = {
+  state, uniforms,
+  rebuild: requestRebuild,
+  explode: triggerExplode,
+  implode: triggerImplode,
+  preset: applyPreset,
+  randomize, reset: resetAll,
+  quality: () => qualityLevel,
+  isMobile: IS_MOBILE
+};
+</script>
+</body>
+</html>

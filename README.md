@@ -1,73 +1,73 @@
 # ✨ Particulara
 
-### Transform text into particles. Experience typography differently.
+### Metni parçacıklara dönüştür. Tipografiyi farklı deneyimle.
 
-**Particulara** is an experimental Text-to-Particle project that explores the transformation of written words into dynamic particle-based visual experiences.
+**Particulara**, yazılı kelimelerin dinamik parçacık tabanlı görsel deneyimlere dönüştürülmesini keşfeden deneysel bir Metinden-Parçacığa projesidir.
 
-Turn ordinary text into visually engaging particle compositions and explore the creative possibilities of interactive typography.
+Sıradan metinleri görsel açıdan etkileyici parçacık kompozisyonlarına dönüştürün ve etkileşimli tipografinin yaratıcı olanaklarını keşfedin.
 
 ---
 
-## 🌌 About
+## 🌌 Hakkında
 
-Particulara explores the intersection of typography, particle systems, and creative coding.
+Particulara; tipografi, parçacık sistemleri ve yaratıcı kodlamanın kesişimini araştırır.
 
-The project aims to transform conventional text into an interactive visual experience where letters become the foundation of particle-based graphics.
+Proje, harflerin parçacık tabanlı grafiklerin temelini oluşturduğu etkileşimli bir görsel deneyime dönüştürülmesini amaçlar.
 
-## ✨ Vision
+## ✨ Vizyon
 
-- Transform written text into particle representations.
-- Explore dynamic typography and visual effects.
-- Create interactive particle experiences.
-- Experiment with real-time graphics.
-- Push the boundaries of creative web development.
+- Yazılı metinleri parçacık temsillerine dönüştürmek.
+- Dinamik tipografiyi ve görsel efektleri keşfetmek.
+- Etkileşimli parçacık deneyimleri oluşturmak.
+- Gerçek zamanlı grafikler üzerinde deneyler yapmak.
+- Yaratıcı web geliştirmenin sınırlarını zorlamak.
 
-## 🚀 Getting Started
+## 🚀 Başlarken
 
-Clone the repository:
+Depoyu klonlayın:
 
 ```bash
 git clone https://github.com/m82311074-ui/particulara.git
 ```
 
-Navigate to the project directory:
+Proje dizinine girin:
 
 ```bash
 cd particulara
 ```
 
-Open the project in your preferred development environment.
+Projeyi tercih ettiğiniz geliştirme ortamında açın.
 
-## 🛠️ Project
+## 🛠️ Proje
 
-| Information | Details |
+| Bilgi | Detay |
 |---|---|
-| Name | Particulara |
-| Repository | particulara |
-| Owner | m82311074-ui |
-| Branch | main |
-| Category | Creative Coding |
-| License | MIT |
+| İsim | Particulara |
+| Depo | particulara |
+| Sahibi | m82311074-ui |
+| Dal | main |
+| Kategori | Yaratıcı Kodlama |
+| Lisans | MIT |
 
-## 🗺️ Future Plans
+## 🗺️ Gelecek Planları
 
-- More particle visualization possibilities
-- Advanced typography effects
-- Interactive visual experiences
-- Performance optimizations
-- Expanded customization options
+- Daha fazla parçacık görselleştirme seçeneği
+- Gelişmiş tipografi efektleri
+- Etkileşimli görsel deneyimler
+- Performans iyileştirmeleri
+- Genişletilmiş özelleştirme seçenekleri
 
-## 🤝 Contributions
+## 🤝 Katkıda Bulunma
 
-Ideas, suggestions, and contributions are welcome.
+Fikirler, öneriler ve katkılar memnuniyetle karşılanır.
 
-Feel free to explore the repository, report issues, and share ideas for improvement.
+Projeyi keşfetmekten, sorun bildirmekten ve geliştirme fikirlerinizi paylaşmaktan çekinmeyin.
 
-## 📄 License
+## 📄 Lisans
 
-This project is licensed under the MIT License.
+Bu proje MIT Lisansı altında lisanslanmıştır.
 
-See the [LICENSE](LICENSE) file for details.
+Ayrıntılar için [LICENSE](LICENSE) dosyasına göz atın.
 
 ---
 
@@ -75,8 +75,8 @@ See the [LICENSE](LICENSE) file for details.
 
 **PARTICULARA**
 
-*Words are more than letters. They are particles waiting to move.*
+*Kelime dediğin harflerden ibaret değildir. Onlar hareket etmeyi bekleyen parçacıklardır.*
 
-Created by [m82311074-ui](https://github.com/m82311074-ui)
+[m82311074-ui](https://github.com/m82311074-ui) tarafından oluşturulmuştur.
 
 </div>
